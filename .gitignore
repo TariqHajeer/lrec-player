@@ -3,3 +3,5 @@
 *.mp4
 *.srt
 *.wav
+node_modules
+/tests/browser/package-lock.json
