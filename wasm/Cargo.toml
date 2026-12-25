@@ -1,0 +1,12 @@
+[package]
+name = "lrec-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-2.1-or-later"
+rust-version = "1.82"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lrec-core = { path = "../core" }

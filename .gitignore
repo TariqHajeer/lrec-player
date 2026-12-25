@@ -1,0 +1,5 @@
+/target
+*.lrec
+*.mp4
+*.srt
+*.wav

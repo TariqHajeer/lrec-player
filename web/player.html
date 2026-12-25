@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LREC Player</title>
+<style>
+:root { --bg:#0f1418; --panel:#182028; --line:#2a3640; --text:#e8edf1; --dim:#93a3b0; --accent:#5cc8ae; --mark:#f0b34a; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { height:100%; margin:0; }
+body { display:flex; flex-direction:column; height:100dvh; background:var(--bg); color:var(--text);
+  font:15px/1.5 system-ui, "Noto Sans Arabic", "Segoe UI", sans-serif; }
+button, select { font:inherit; color:inherit; background:none; border:1px solid transparent; border-radius:6px;
+  min-height:40px; min-width:40px; padding:0 10px; cursor:pointer; }
+button:hover, select:hover { background:#ffffff14; }
+select { border-color:var(--line); background:var(--panel); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+svg { width:22px; height:22px; fill:currentColor; display:block; margin:auto; }
+header { display:flex; align-items:center; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); }
+#title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+#files { flex:0 1 auto; max-width:50vw; }
+.solid { background:var(--accent); color:#06231c; font-weight:600; padding:0 16px; }
+.solid:hover { background:#7ad8c1; }
+main { flex:1; min-height:0; display:flex; }
+#stage { flex:1; min-width:0; position:relative; background:#000; display:flex; }
+canvas { width:100%; height:100%; object-fit:contain; touch-action:manipulation; }
+#speaker { position:absolute; top:10px; inset-inline-start:10px; padding:2px 10px; border-radius:6px; background:#000000b0; font-size:13px; }
+#welcome { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:14px; padding:24px; text-align:center; background:var(--bg); }
+#welcome h1 { margin:0; font-size:26px; text-wrap:balance; }
+#welcome p { margin:0; color:var(--dim); max-width:46ch; }
+body.drop #stage { outline:3px dashed var(--accent); outline-offset:-10px; }
+#busy { position:absolute; inset:auto 0 0; padding:10px 14px; background:#000000c0; font-size:14px; }
+#busy i { display:block; height:3px; margin-top:6px; background:var(--accent); width:0; }
+aside { width:320px; display:flex; flex-direction:column; border-inline-start:1px solid var(--line); background:var(--panel); }
+aside h2 { margin:0; padding:10px 14px; font-size:14px; border-bottom:1px solid var(--line); }
+#chat { flex:1; overflow-y:auto; margin:0; padding:6px; list-style:none; position:relative; }
+#chat button { display:block; width:100%; text-align:start; padding:6px 8px; min-height:0; }
+#chat li.later { opacity:.45; }
+#chat li.now button { background:#5cc8ae22; }
+#chat small { display:flex; justify-content:space-between; gap:8px; color:var(--dim); font-size:12px; }
+#chat span { display:block; overflow-wrap:anywhere; }
+#none { padding:14px; color:var(--dim); margin:0; }
+footer { direction:ltr; padding:4px 12px 8px; border-top:1px solid var(--line); }
+#bar { position:relative; height:30px; }
+#bar canvas { position:absolute; inset:0; pointer-events:none; }
+#seek { position:absolute; inset:0; width:100%; margin:0; opacity:0; cursor:pointer; height:100%; }
+#bar:focus-within { outline:2px solid var(--accent); border-radius:4px; }
+#tip { position:absolute; bottom:30px; transform:translateX(-50%); padding:1px 8px; background:#000; border-radius:4px;
+  font-size:13px; pointer-events:none; font-variant-numeric:tabular-nums; }
+#buttons { display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
+#time { font-variant-numeric:tabular-nums; padding:0 8px; font-size:14px; }
+.gap { flex:1; }
+#play { min-width:52px; }
+#toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); max-width:90vw; padding:10px 16px;
+  background:#3a2323; border:1px solid #a65151; border-radius:8px; }
+body.nochat aside { display:none; }
+@media (max-width:760px) {
+  main { flex-direction:column; }
+  body:not(.nochat) #stage { flex:none; height:auto; aspect-ratio:6/5; max-height:50dvh; }
+  aside { width:auto; flex:1; min-height:0; border-inline-start:0; border-top:1px solid var(--line); }
+  footer { padding-inline:6px; }
+  button { padding:0 7px; }
+}
+@media (max-height:480px) { header { display:none; } }
+
+</style>
+</head>
+<body class="nochat">
+<header>
+  <div id="title">LREC Player</div>
+  <select id="files" hidden data-t-label="lectures"></select>
+  <button id="lang"></button>
+  <button id="open" class="solid" data-t="open"></button>
+  <input id="file" type="file" multiple hidden>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="view" width="4" height="3"></canvas>
+    <div id="speaker" hidden></div>
+    <div id="welcome">
+      <h1 data-t="welcome"></h1>
+      <p data-t="hint"></p>
+      <button id="open2" class="solid" data-t="open"></button>
+      <p data-t="local"></p>
+    </div>
+    <div id="busy" hidden><span data-t="sound"></span><i></i></div>
+  </div>
+  <aside><h2 data-t="chat"></h2><ul id="chat"></ul><p id="none" data-t="nochat" hidden></p></aside>
+</main>
+<footer hidden>
+  <div id="bar"><canvas id="marks"></canvas><input id="seek" type="range" min="0" step="1" data-t-label="position"><div id="tip" hidden></div></div>
+  <div id="buttons">
+    <button id="play" data-t-label="play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+    <button id="back" data-t-label="back">−10</button>
+    <button id="fwd" data-t-label="fwd">+10</button>
+    <button id="prev" data-t-label="prev"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
+    <button id="next" data-t-label="next"><svg viewBox="0 0 24 24"><path d="M17 5h2v14h-2zM5 5v14l11-7z"/></svg></button>
+    <span id="time">0:00</span>
+    <span class="gap"></span>
+    <select id="speed" data-t-label="speed"></select>
+    <button id="save" data-t-label="save"><svg viewBox="0 0 24 24"><path d="M11 4h2v8h4l-5 5-5-5h4zM5 18h14v2H5z"/></svg></button>
+    <button id="talk" data-t-label="chat"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4z"/></svg></button>
+    <button id="full" data-t-label="full"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+  </div>
+</footer>
+<div id="toast" role="alert" hidden></div>
+<audio id="audio" preload="auto"></audio>
+<script id="wasm" type="text/plain">/*WASM*/</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TEXT = {
+  en: { other:"العربية", open:"Open lecture", welcome:"Open an .lrec lecture", hint:"Choose one or more files, or drop them here.",
+    local:"Files are read on this device only. Nothing is uploaded.", sound:"Preparing sound…", chat:"Chat",
+    nochat:"Nobody wrote in the chat.", position:"Position", play:"Play or pause (Space)", back:"Back 10 seconds (←)",
+    fwd:"Forward 10 seconds (→)", prev:"Previous slide (Page Up)", next:"Next slide (Page Down)", speed:"Speed",
+    save:"Save the sound as a file", full:"Full screen (F)", lectures:"Lectures",
+    damaged:"This file is incomplete. Playing the part that can be read.",
+    bad:"Could not open this file. Is it an .lrec lecture?" },
+  ar: { other:"English", open:"فتح محاضرة", welcome:"افتح محاضرة ‎.lrec", hint:"اختر ملفاً أو أكثر، أو أسقط الملفات هنا.",
+    local:"تُقرأ الملفات على جهازك فقط، ولا يُرفع أي شيء.", sound:"جارٍ تجهيز الصوت…", chat:"المحادثة",
+    nochat:"لم يكتب أحد في المحادثة.", position:"الموضع", play:"تشغيل أو إيقاف (Space)", back:"رجوع 10 ثوانٍ (←)",
+    fwd:"تقديم 10 ثوانٍ (→)", prev:"الشريحة السابقة (Page Up)", next:"الشريحة التالية (Page Down)", speed:"السرعة",
+    save:"حفظ الصوت كملف", full:"ملء الشاشة (F)", lectures:"المحاضرات",
+    damaged:"هذا الملف غير مكتمل. سيُعرض الجزء القابل للقراءة.",
+    bad:"تعذّر فتح الملف. هل هو محاضرة ‎.lrec؟" },
+};
+// Storage can be blocked, for example when the page is opened from a file.
+const store = {
+  get(k) { try { return localStorage.getItem("lrec." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("lrec." + k, v); } catch {} },
+};
+const audio = $("audio"), view = $("view"), ctx = view.getContext("2d", { alpha:false });
+let lang, wasm, files = [], lec = null, job = 0, ready = false, scrub = null, chatAt = -1, shownSecond = -1, chatHeld = 0;
+
+function setLang(l) {
+  lang = l;
+  store.set("lang", l);
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = TEXT[l][e.dataset.t];
+  for (const e of document.querySelectorAll("[data-t-label]")) e.title = e.ariaLabel = TEXT[l][e.dataset.tLabel];
+  $("lang").textContent = TEXT[l].other;
+}
+const clock = ms => {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), two = n => String(n).padStart(2, "0");
+  return (h ? h + ":" + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + two(s % 60);
+};
+let toastTimer;
+function toast(key) {
+  $("toast").textContent = TEXT[lang][key];
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").hidden = true, 6000);
+}
+
+async function start() {
+  if (wasm) return;
+  const bytes = Uint8Array.from(atob($("wasm").textContent), c => c.charCodeAt(0));
+  wasm = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+}
+const mem = (ptr, len) => new Uint8Array(wasm.memory.buffer, ptr, len);
+
+function addFiles(list) {
+  const added = [...list];
+  if (!added.length) return;
+  added.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
+  files = added;
+  $("files").replaceChildren(...files.map((f, i) => new Option(f.name, i)));
+  $("files").hidden = files.length < 2;
+  load(files[0]);
+}
+
+async function load(file) {
+  const mine = ++job;
+  audio.pause();
+  ready = false;
+  lec = null;
+  $("speaker").hidden = $("toast").hidden = true;
+  let ok = false;
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    await start();
+    if (mine !== job) return;
+    const ptr = wasm.alloc(data.length);
+    mem(ptr, data.length).set(data);
+    ok = wasm.load_lecture(ptr, data.length);
+  } catch (e) {
+    console.error(e);
+    wasm = null; // a crashed module cannot be used again
+  }
+  if (mine !== job) return;
+  if (!ok) { $("welcome").hidden = false; $("busy").hidden = true; document.querySelector("footer").hidden = true; return toast("bad"); }
+  lec = JSON.parse(new TextDecoder().decode(mem(wasm.text_ptr(), wasm.text_len()).slice()));
+  lec.key = file.name + "|" + file.size;
+  lec.name = file.name.replace(/\.lrec$/i, "");
+  $("title").textContent = document.title = lec.name;
+  $("welcome").hidden = true;
+  document.querySelector("footer").hidden = false;
+  view.width = Math.max(1, lec.width);
+  view.height = Math.max(1, lec.height);
+  $("seek").max = lec.duration;
+  fillChat();
+  let at = Number(store.get("at." + lec.key)) || 0;
+  if (at > lec.duration - 5000) at = 0;
+  scrub = at;
+  show(at);
+  drawMarks();
+  if (lec.damaged) toast("damaged");
+
+  $("busy").hidden = false;
+  for (let p = 0; (p = wasm.audio_step(250)) < 2;) {
+    $("busy").lastElementChild.style.width = p * 100 + "%";
+    await new Promise(r => setTimeout(r));
+    if (mine !== job) return;
+  }
+  const wav = new Blob([mem(wasm.wav_head(), 44), mem(wasm.audio_ptr(), wasm.audio_len() * 2)], { type:"audio/wav" });
+  wasm.audio_free();
+  URL.revokeObjectURL(audio.src);
+  audio.src = URL.createObjectURL(wav);
+  audio.onloadedmetadata = () => {
+    audio.currentTime = scrub / 1000;
+    audio.playbackRate = Number($("speed").value);
+    ready = true;
+    scrub = null;
+    $("busy").hidden = true;
+  };
+  if ("mediaSession" in navigator && window.MediaMetadata)
+    navigator.mediaSession.metadata = new MediaMetadata({ title:lec.name });
+}
+
+const now = () => scrub ?? audio.currentTime * 1000;
+
+/** Draw everything that belongs to moment `ms`. */
+function show(ms) {
+  if (wasm.seek(ms)) {
+    const [x0, y0, x1, y1] = new Uint32Array(wasm.memory.buffer, wasm.dirty(), 4);
+    const px = new Uint8ClampedArray(wasm.memory.buffer, wasm.rgba(), lec.width * lec.height * 4);
+    ctx.putImageData(new ImageData(px, lec.width, lec.height), 0, 0, x0, y0, x1 - x0, y1 - y0);
+  }
+  const second = Math.floor(ms / 1000);
+  if (second === shownSecond) return;
+  shownSecond = second;
+  $("time").textContent = clock(ms) + " / " + clock(lec.duration);
+  $("seek").value = ms;
+  $("seek").ariaValueText = clock(ms);
+  drawMarks();
+  const s = lec.speech.findLast(s => s[0] <= ms);
+  const name = s && ms < s[1] + 500 ? lec.names[s[2]] : null;
+  $("speaker").hidden = !name;
+  $("speaker").textContent = name || "";
+  followChat(ms);
+}
+
+function fillChat() {
+  $("chat").replaceChildren(...lec.chat.map(([t, name, text]) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const top = document.createElement("small"), who = document.createElement("bdi"), when = document.createElement("time");
+    const body = document.createElement("span");
+    who.textContent = name;
+    when.textContent = clock(t);
+    body.textContent = text;
+    body.dir = "auto";
+    top.append(who, when);
+    b.append(top, body);
+    b.onclick = () => { chatHeld = 0; jump(t); };
+    li.append(b);
+    return li;
+  }));
+  $("none").hidden = lec.chat.length > 0;
+  $("chat").hidden = !lec.chat.length;
+  document.body.classList.toggle("nochat", !lec.chat.length);
+  chatAt = -2;
+  shownSecond = -1;
+}
+
+function followChat(ms) {
+  const at = lec.chat.findLastIndex(c => c[0] <= ms + 999);
+  if (at === chatAt) return;
+  chatAt = at;
+  [...$("chat").children].forEach((li, i) => {
+    li.className = i > at ? "later" : i === at ? "now" : "";
+  });
+  // Do not pull the list away from someone who is reading it.
+  const li = $("chat").children[Math.max(at, 0)];
+  if (li && Date.now() - chatHeld > 8000) $("chat").scrollTop = li.offsetTop - $("chat").clientHeight / 2;
+}
+
+/** Progress bar: one tick per slide change, dots for chat messages. */
+function drawMarks() {
+  const c = $("marks"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (!w || !lec) return;
+  c.width = w * r;
+  c.height = h * r;
+  const g = c.getContext("2d"), x = t => t / lec.duration * w;
+  g.scale(r, r);
+  g.fillStyle = "#33424e";
+  g.fillRect(0, 13, w, 5);
+  g.fillStyle = "#5cc8ae";
+  g.fillRect(0, 13, x(now()), 5);
+  g.fillStyle = "#93a3b0";
+  for (const t of lec.slides) g.fillRect(x(t), 10, 1, 11);
+  g.fillStyle = "#f0b34a";
+  for (const [t] of lec.chat) g.fillRect(x(t) - 1, 4, 3, 3);
+  g.fillStyle = "#fff";
+  g.beginPath();
+  g.arc(Math.min(w - 7, Math.max(7, x(now()))), 15.5, 7, 0, 7);
+  g.fill();
+}
+
+function jump(ms) {
+  if (!lec) return;
+  ms = Math.max(0, Math.min(lec.duration - 100, ms));
+  if (ready) audio.currentTime = ms / 1000; else scrub = ms;
+  shownSecond = -1;
+  show(ms);
+  remember(ms);
+}
+const skip = s => jump(now() + s * 1000);
+function slide(dir) {
+  const t = now();
+  // Going back shortly after a change means the slide before this one.
+  const to = dir > 0 ? lec.slides.find(s => s > t + 200) : lec.slides.findLast(s => s < t - 2500) ?? 0;
+  if (to !== undefined) jump(to);
+}
+function toggle() { if (ready) audio.paused ? audio.play() : audio.pause(); }
+function remember(ms = now()) { if (lec) store.set("at." + lec.key, Math.floor(ms)); }
+
+function tick() {
+  if (lec && ready && !audio.paused) show(audio.currentTime * 1000);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$("open").onclick = $("open2").onclick = () => $("file").click();
+$("file").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+$("files").onchange = e => load(files[e.target.value]);
+$("lang").onclick = () => setLang(lang === "ar" ? "en" : "ar");
+$("play").onclick = view.onclick = toggle;
+view.ondblclick = e => {
+  // The two clicks already cancelled each other; sides skip like on phones.
+  const x = e.offsetX / view.clientWidth;
+  if (x < 1 / 3) skip(-10); else if (x > 2 / 3) skip(10); else fullscreen();
+};
+$("back").onclick = () => skip(-10);
+$("fwd").onclick = () => skip(10);
+$("prev").onclick = () => slide(-1);
+$("next").onclick = () => slide(1);
+$("talk").onclick = () => { document.body.classList.toggle("nochat"); drawMarks(); };
+$("chat").onwheel = $("chat").ontouchmove = () => chatHeld = Date.now();
+$("seek").oninput = e => jump(Number(e.target.value));
+$("bar").onpointermove = e => {
+  if (!lec) return;
+  const box = $("bar").getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+  $("tip").hidden = false;
+  $("tip").style.left = f * 100 + "%";
+  $("tip").textContent = clock(f * lec.duration);
+};
+$("bar").onpointerleave = () => $("tip").hidden = true;
+for (const s of [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5]) $("speed").append(new Option(s + "×", s));
+$("speed").value = store.get("speed") || "1";
+$("speed").onchange = e => { audio.playbackRate = Number(e.target.value); store.set("speed", e.target.value); };
+$("save").onclick = () => {
+  if (!ready) return;
+  const a = document.createElement("a");
+  a.href = audio.src;
+  a.download = lec.name + ".wav";
+  a.click();
+};
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen()
+    .then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+}
+$("full").onclick = fullscreen;
+$("full").hidden = !document.documentElement.requestFullscreen;
+
+const PLAY = "M7 4v16l13-8z", PAUSE = "M6 4h4v16H6zM14 4h4v16h-4z";
+audio.onplay = audio.onpause = () => {
+  $("play").querySelector("path").setAttribute("d", audio.paused ? PLAY : PAUSE);
+  if (audio.paused && ready) remember();
+};
+setInterval(() => { if (ready && !audio.paused) remember(); }, 5000);
+addEventListener("pagehide", () => remember());
+addEventListener("resize", drawMarks);
+
+addEventListener("keydown", e => {
+  if (!lec || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
+  if (e.key === " " && e.target.tagName === "BUTTON") return;
+  const act = { " ":toggle, k:toggle, ArrowLeft:() => skip(-10), ArrowRight:() => skip(10), j:() => skip(-60), l:() => skip(60),
+    PageUp:() => slide(-1), PageDown:() => slide(1), f:fullscreen, Home:() => jump(0) }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); addFiles(e.dataTransfer.files); });
+if ("mediaSession" in navigator) for (const [k, f] of Object.entries({
+  play:toggle, pause:toggle, seekbackward:() => skip(-10), seekforward:() => skip(10),
+})) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
+
+setLang(store.get("lang") || (navigator.language.startsWith("ar") ? "ar" : "en"));
+</script>
+</body>
+</html>
