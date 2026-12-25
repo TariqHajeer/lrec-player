@@ -16,6 +16,9 @@ Lectures are read on the device and never uploaded. Tested in Chromium; reports 
 | Page Up / Page Down | previous / next slide |
 | F | full screen |
 
+The download button saves the lecture as an MP4 video with the chat as subtitles, or only the sound as WAV. The video is
+made by the browser itself, so this needs a recent Chrome, Edge, Brave, Firefox or Safari on a computer, or Chrome on Android.
+
 It remembers where you stopped in each lecture. Clicking a chat message jumps to that moment.
 
 ## Command line: `lrec`
@@ -23,7 +26,7 @@ It remembers where you stopped in each lecture. Clicking a chat message jumps to
     lrec info FILE...
     lrec convert [-o DIR] FILE...   # MP4 with the chat as subtitles; needs ffmpeg
 
-The chat includes the names of students. Think about that before you publish a converted lecture.
+The chat includes the names of students. Think about that before you publish a video of a lecture.
 
 ## Build
 

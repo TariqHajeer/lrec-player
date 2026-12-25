@@ -7,6 +7,12 @@ pub const RATE: usize = 8000;
 /// Packets arrive with some jitter. A gap shorter than this is not a pause.
 const JITTER: usize = RATE * 3 / 10;
 
+/// `ms * RATE / 1000` would overflow in the browser, where usize has 32 bits,
+/// for everything after 9 minutes.
+fn sample_at(ms: u32) -> usize {
+    ms as usize * (RATE / 1000)
+}
+
 #[derive(Default)]
 struct Voice {
     decoder: Decoder,
@@ -22,7 +28,7 @@ pub struct Mixer {
 
 impl Mixer {
     pub fn new(lec: &Lecture) -> Mixer {
-        let len = (lec.duration as usize + 1000) * RATE / 1000;
+        let len = sample_at(lec.duration + 1000);
         Mixer {
             next: 0,
             voices: lec.speakers.iter().map(|_| Voice::default()).collect(),
@@ -35,7 +41,7 @@ impl Mixer {
         let to = (self.next + count).min(lec.audio.len());
         for rec in &lec.audio[self.next..to] {
             let voice = &mut self.voices[rec.speaker];
-            let due = rec.time as usize * RATE / 1000;
+            let due = sample_at(rec.time);
             if due > voice.end + JITTER {
                 voice.end = due;
             }

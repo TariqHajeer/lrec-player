@@ -6,6 +6,8 @@ pub mod screen;
 pub mod truespeech;
 
 pub const RECORD_HEADER: usize = 21;
+/// No lecture lasts a day; a later time means the record is damaged.
+const MAX_TIME: u32 = 24 * 3600 * 1000;
 const CHAT_KEY: &[u8; 26] = b"tmgbxdjfqavnrhewczksypluio";
 
 pub struct ScreenRecord {
@@ -85,6 +87,10 @@ impl Lecture {
                 break;
             }
             let time = u32_at(head, 0).unwrap_or(0) as u32;
+            if time > MAX_TIME {
+                lec.damaged = true;
+                break;
+            }
             let start = pos + RECORD_HEADER;
             if !first {
                 lec.duration = lec.duration.max(time);
@@ -191,6 +197,28 @@ impl Lecture {
                 i = j;
             } else {
                 i += 1;
+            }
+        }
+        out
+    }
+
+    /// The chat as subtitles: (start, end, lines). Each message stays for 7 s;
+    /// messages close together are shown together, at most three at once.
+    pub fn cues(&self) -> Vec<(u32, u32, String)> {
+        const STAY: u32 = 7000;
+        let mut cuts: Vec<u32> = self.chat.iter().flat_map(|c| [c.time, c.time + STAY]).collect();
+        cuts.sort_unstable();
+        cuts.dedup();
+        let mut out = Vec::new();
+        for w in cuts.windows(2) {
+            let lines: Vec<String> = self
+                .chat
+                .iter()
+                .filter(|c| c.time <= w[0] && w[0] < c.time + STAY)
+                .map(|c| format!("{}: {}", c.name, c.text.trim().replace(['\r', '\n'], " ")))
+                .collect();
+            if !lines.is_empty() {
+                out.push((w[0], w[1], lines[lines.len().saturating_sub(3)..].join("\n")));
             }
         }
         out

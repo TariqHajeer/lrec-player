@@ -10,8 +10,10 @@ python3 - <<'PY'
 import base64
 wasm = open("target/wasm32-unknown-unknown/release/lrec_wasm.wasm", "rb").read()
 page = open("web/player.html", encoding="utf-8").read()
-assert page.count("/*WASM*/") == 1
-page = page.replace("/*WASM*/", base64.b64encode(wasm).decode())
+parts = {"/*WASM*/": base64.b64encode(wasm).decode(), "/*MP4*/": open("web/mp4.js", encoding="utf-8").read()}
+for mark, content in parts.items():
+    assert page.count(mark) == 1
+    page = page.replace(mark, content)
 open("lrec-player.html", "w", encoding="utf-8").write(page)
 print("lrec-player.html", len(page) // 1024, "KB")
 PY

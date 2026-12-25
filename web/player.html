@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LREC Player</title>
 <style>
-:root { --bg:#0f1418; --panel:#182028; --line:#2a3640; --text:#e8edf1; --dim:#93a3b0; --accent:#5cc8ae; --mark:#f0b34a; }
+:root { color-scheme:dark; --bg:#0f1418; --panel:#182028; --line:#2a3640; --text:#e8edf1; --dim:#93a3b0; --accent:#5cc8ae; --mark:#f0b34a; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 html, body { height:100%; margin:0; }
@@ -15,6 +15,8 @@ button, select { font:inherit; color:inherit; background:none; border:1px solid 
   min-height:40px; min-width:40px; padding:0 10px; cursor:pointer; }
 button:hover, select:hover { background:#ffffff14; }
 select { border-color:var(--line); background:var(--panel); }
+/* The opened list is drawn by the browser, white unless told otherwise. */
+option { background:var(--panel); color:var(--text); }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 svg { width:22px; height:22px; fill:currentColor; display:block; margin:auto; }
 header { display:flex; align-items:center; gap:8px; padding:6px 12px; border-bottom:1px solid var(--line); }
@@ -55,12 +57,22 @@ footer { direction:ltr; padding:4px 12px 8px; border-top:1px solid var(--line); 
 #play { min-width:52px; }
 #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); max-width:90vw; padding:10px 16px;
   background:#3a2323; border:1px solid #a65151; border-radius:8px; }
+#saving { position:relative; }
+#menu { position:absolute; bottom:46px; right:0; width:max-content; max-width:80vw; padding:6px; background:var(--panel);
+  border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #0009; z-index:2; }
+#menu button { display:block; width:100%; text-align:start; }
+#menu button:disabled { opacity:.5; cursor:default; }
+#menu p { margin:4px 10px 6px; color:var(--dim); font-size:13px; max-width:34ch; }
+#making { font-variant-numeric:tabular-nums; border-color:var(--line); font-size:14px; }
 body.nochat aside { display:none; }
 @media (max-width:760px) {
   main { flex-direction:column; }
   body:not(.nochat) #stage { flex:none; height:auto; aspect-ratio:6/5; max-height:50dvh; }
   aside { width:auto; flex:1; min-height:0; border-inline-start:0; border-top:1px solid var(--line); }
   footer { padding-inline:6px; }
+  #buttons { position:relative; }
+  #saving { position:static; }
+  #menu { left:0; right:auto; bottom:100%; }
   button { padding:0 7px; }
 }
 @media (max-height:480px) { header { display:none; } }
@@ -100,7 +112,15 @@ body.nochat aside { display:none; }
     <span id="time">0:00</span>
     <span class="gap"></span>
     <select id="speed" data-t-label="speed"></select>
-    <button id="save" data-t-label="save"><svg viewBox="0 0 24 24"><path d="M11 4h2v8h4l-5 5-5-5h4zM5 18h14v2H5z"/></svg></button>
+    <button id="making" data-t-label="cancel" hidden></button>
+    <div id="saving">
+    <div id="menu" hidden>
+      <button id="mp4" data-t="mp4"></button>
+      <button id="wav" data-t="wav"></button>
+      <p id="nomp4" data-t="nomp4" hidden></p>
+    </div>
+    <button id="save" aria-haspopup="true" aria-expanded="false" data-t-label="save"><svg viewBox="0 0 24 24"><path d="M11 4h2v8h4l-5 5-5-5h4zM5 18h14v2H5z"/></svg></button>
+    </div>
     <button id="talk" data-t-label="chat"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4z"/></svg></button>
     <button id="full" data-t-label="full"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
   </div>
@@ -108,6 +128,7 @@ body.nochat aside { display:none; }
 <div id="toast" role="alert" hidden></div>
 <audio id="audio" preload="auto"></audio>
 <script id="wasm" type="text/plain">/*WASM*/</script>
+<script>/*MP4*/</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -116,14 +137,16 @@ const TEXT = {
     local:"Files are read on this device only. Nothing is uploaded.", sound:"Preparing sound…", chat:"Chat",
     nochat:"Nobody wrote in the chat.", position:"Position", play:"Play or pause (Space)", back:"Back 10 seconds (←)",
     fwd:"Forward 10 seconds (→)", prev:"Previous slide (Page Up)", next:"Next slide (Page Down)", speed:"Speed",
-    save:"Save the sound as a file", full:"Full screen (F)", lectures:"Lectures",
+    save:"Save as video or sound", mp4:"Video with chat (MP4)", wav:"Sound only (WAV)",
+    nomp4:"This browser cannot make videos. Try Chrome.", cancel:"Stop making the video", failed:"Could not make the video.", full:"Full screen (F)", lectures:"Lectures",
     damaged:"This file is incomplete. Playing the part that can be read.",
     bad:"Could not open this file. Is it an .lrec lecture?" },
   ar: { other:"English", open:"فتح محاضرة", welcome:"افتح محاضرة ‎.lrec", hint:"اختر ملفاً أو أكثر، أو أسقط الملفات هنا.",
     local:"تُقرأ الملفات على جهازك فقط، ولا يُرفع أي شيء.", sound:"جارٍ تجهيز الصوت…", chat:"المحادثة",
     nochat:"لم يكتب أحد في المحادثة.", position:"الموضع", play:"تشغيل أو إيقاف (Space)", back:"رجوع 10 ثوانٍ (←)",
     fwd:"تقديم 10 ثوانٍ (→)", prev:"الشريحة السابقة (Page Up)", next:"الشريحة التالية (Page Down)", speed:"السرعة",
-    save:"حفظ الصوت كملف", full:"ملء الشاشة (F)", lectures:"المحاضرات",
+    save:"حفظ كفيديو أو صوت", mp4:"فيديو مع المحادثة (MP4)", wav:"الصوت فقط (WAV)",
+    nomp4:"هذا المتصفح لا يستطيع إنشاء فيديو. جرّب Chrome.", cancel:"إيقاف إنشاء الفيديو", failed:"تعذّر إنشاء الفيديو.", full:"ملء الشاشة (F)", lectures:"المحاضرات",
     damaged:"هذا الملف غير مكتمل. سيُعرض الجزء القابل للقراءة.",
     bad:"تعذّر فتح الملف. هل هو محاضرة ‎.lrec؟" },
 };
@@ -133,7 +156,7 @@ const store = {
   set(k, v) { try { localStorage.setItem("lrec." + k, v); } catch {} },
 };
 const audio = $("audio"), view = $("view"), ctx = view.getContext("2d", { alpha:false });
-let lang, wasm, files = [], lec = null, job = 0, ready = false, scrub = null, chatAt = -1, shownSecond = -1, chatHeld = 0;
+let lang, wasm, files = [], lec = null, job = 0, ready = false, scrub = null, making = null, chatAt = -1, shownSecond = -1, chatHeld = 0;
 
 function setLang(l) {
   lang = l;
@@ -175,6 +198,8 @@ function addFiles(list) {
 
 async function load(file) {
   const mine = ++job;
+  making = null;
+  $("making").hidden = $("menu").hidden = true;
   audio.pause();
   ready = false;
   lec = null;
@@ -218,6 +243,7 @@ async function load(file) {
   }
   const wav = new Blob([mem(wasm.wav_head(), 44), mem(wasm.audio_ptr(), wasm.audio_len() * 2)], { type:"audio/wav" });
   wasm.audio_free();
+  lec.wav = wav;
   URL.revokeObjectURL(audio.src);
   audio.src = URL.createObjectURL(wav);
   audio.onloadedmetadata = () => {
@@ -362,13 +388,137 @@ $("bar").onpointerleave = () => $("tip").hidden = true;
 for (const s of [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5]) $("speed").append(new Option(s + "×", s));
 $("speed").value = store.get("speed") || "1";
 $("speed").onchange = e => { audio.playbackRate = Number(e.target.value); store.set("speed", e.target.value); };
-$("save").onclick = () => {
-  if (!ready) return;
+function menu(open) {
+  $("menu").hidden = !open;
+  $("save").ariaExpanded = open;
+}
+$("save").onclick = () => menu($("menu").hidden && ready);
+addEventListener("click", e => { if (!$("saving").contains(e.target)) menu(false); });
+function download(blob, name) {
   const a = document.createElement("a");
-  a.href = audio.src;
-  a.download = lec.name + ".wav";
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$("wav").onclick = () => { menu(false); download(lec.wav, lec.name + ".wav"); };
+$("mp4").onclick = () => { menu(false); if (!making) makeVideo(); };
+$("making").onclick = () => making = null;
+
+/** First codec this browser can really encode, best supported by players first. */
+async function pick(Encoder, list) {
+  for (const c of list) try { if ((await Encoder.isConfigSupported(c)).supported) return c; } catch {}
+  return null;
+}
+const videoCodecs = l => {
+  const shared = { width:l.width & ~1, height:l.height & ~1, framerate:10, bitrate:1500000 };
+  const h264 = ["avc1.640028", "avc1.4d0028", "avc1.42e028", "avc1.640032"].map(codec => ({ ...shared, codec, avc:{ format:"avc" } }));
+  return [...h264, { ...shared, codec:"vp09.00.40.08" }];
 };
+const audioCodecs = [["mp4a.40.2", 48000], ["mp4a.40.2", 96000], ["opus", 24000]].map(([codec, bitrate]) =>
+  ({ codec, bitrate, sampleRate:48000, numberOfChannels:1 }));
+const canFilm = typeof VideoEncoder === "function" && typeof AudioEncoder === "function";
+$("mp4").disabled = !canFilm;
+$("nomp4").hidden = canFilm;
+
+/** Encode the open lecture to MP4 inside the browser. Watching can go on. */
+async function makeVideo() {
+  const me = making = {}, l = lec, end = l.duration + 200;
+  let error = null, video, sound;
+  const check = () => { if (error) throw error; return making === me; };
+  // Wait for room in the encoder, and let the page breathe.
+  const channel = new MessageChannel();
+  const breathe = () => new Promise(r => { channel.port1.onmessage = r; channel.port2.postMessage(0); });
+  const room = async enc => {
+    while (enc.encodeQueueSize > 6 && check()) await new Promise(r => { enc.ondequeue = r; setTimeout(r, 200); });
+    await breathe();
+  };
+  const collect = (t, entry) => ({
+    error:e => error = e,
+    output(chunk, meta) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      if (meta?.decoderConfig && !t.entry) t.entry = entry(meta.decoderConfig, data);
+      t.samples.push({ data, time:Math.round(chunk.timestamp * t.scale / 1e6), key:chunk.type === "key" });
+    },
+  });
+  const progress = p => $("making").textContent = "MP4 " + Math.floor(p * 100) + " % ✕";
+  progress(0);
+  $("making").hidden = false;
+  try {
+    const vc = l.width > 1 && await pick(VideoEncoder, videoCodecs(l)), ac = await pick(AudioEncoder, audioCodecs);
+    if (!vc || !ac) throw new Error("no usable encoder");
+    const film = { kind:"vide", name:"Screen", scale:1000, samples:[], end, width:vc.width, height:vc.height };
+    const voice = { kind:"soun", name:"Sound", scale:48000, samples:[], end:end * 48 };
+    video = new VideoEncoder(collect(film, (c, picture) => MP4.videoEntry(c, vc.width, vc.height, picture)));
+    video.configure(vc);
+    sound = new AudioEncoder(collect(voice, MP4.audioEntry));
+    sound.configure(ac);
+
+    // A picture for every change, at most 10 a second, and at least one a
+    // second so that players react quickly after a jump.
+    for (let t = 0, key = -Infinity; t <= l.duration;) {
+      const next = wasm.film_seek(t);
+      const px = new Uint8Array(wasm.memory.buffer, wasm.film_rgba(), l.width * l.height * 4);
+      const frame = new VideoFrame(px, { format:"RGBX", codedWidth:l.width, codedHeight:l.height, timestamp:t * 1000,
+        visibleRect:{ x:0, y:0, width:vc.width, height:vc.height } });
+      const keyFrame = t - key >= 15000;
+      if (keyFrame) key = t;
+      video.encode(frame, { keyFrame });
+      frame.close();
+      t = Math.min(t + 1000, next < 0 ? Infinity : Math.max(t + 100, next));
+      await room(video);
+      if (!check()) return;
+      progress(t / l.duration * 0.85);
+    }
+    const up = new Upsampler(), total = (l.wav.size - 44) / 2;
+    for (let at = 0; at < total; at += 8000) {
+      const pcm = new Int16Array(await l.wav.slice(44 + at * 2, 44 + Math.min(total, at + 8000) * 2).arrayBuffer());
+      const part = new AudioData({ format:"f32", sampleRate:48000, numberOfFrames:pcm.length * 6, numberOfChannels:1,
+        timestamp:at * 125, data:up.push(pcm) });
+      sound.encode(part);
+      part.close();
+      await room(sound);
+      if (!check()) return;
+      progress(0.85 + at / total * 0.15);
+    }
+    await Promise.all([video.flush(), sound.flush()]);
+    if (!check()) return;
+    const tracks = [film, voice];
+    if (l.cues.length) tracks.push(subtitles(l.cues, end, vc));
+    download(new Blob(MP4.write(tracks, end / 1000), { type:"video/mp4" }), l.name + ".mp4");
+  } catch (e) {
+    console.error(e);
+    if (making === me) toast("failed");
+  } finally {
+    for (const e of [video, sound]) if (e && e.state !== "closed") e.close();
+    if (making === me || !making) {
+      making = null;
+      $("making").hidden = true;
+      if (lec === l) wasm.film_free();
+    }
+  }
+}
+
+/** Chat as a subtitle track. The gaps between messages are empty samples. */
+function subtitles(cues, end, { width }) {
+  const samples = [];
+  const add = (time, words) => {
+    const b = new TextEncoder().encode(words), data = new Uint8Array(b.length + 2);
+    data.set([b.length >> 8, b.length & 255]);
+    data.set(b, 2);
+    samples.push({ data, time });
+  };
+  let at = 0;
+  for (const [from, to, words] of cues) {
+    if (from >= end) break;
+    if (from > at || !samples.length && from) add(at, "");
+    add(from, words);
+    at = to;
+  }
+  if (at < end) add(at, "");
+  return { kind:"text", name:"Chat", scale:1000, samples, end, entry:MP4.textEntry(), width, height:80 };
+}
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen()
@@ -387,6 +537,7 @@ addEventListener("pagehide", () => remember());
 addEventListener("resize", drawMarks);
 
 addEventListener("keydown", e => {
+  if (e.key === "Escape") menu(false);
   if (!lec || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
   if (e.key === " " && e.target.tagName === "BUTTON") return;
   const act = { " ":toggle, k:toggle, ArrowLeft:() => skip(-10), ArrowRight:() => skip(10), j:() => skip(-60), l:() => skip(60),

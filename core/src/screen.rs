@@ -39,6 +39,8 @@ pub struct Screen {
     pub dirty: Dirty,
     state: State,
     snapshots: Vec<State>,
+    /// When the first full picture arrives. Before that the screen is empty.
+    first: u32,
     snapshot_every: usize,
     work: usize,
 }
@@ -55,14 +57,26 @@ impl Screen {
             dirty: Dirty::default(),
             snapshots: vec![state.clone()],
             state,
+            first: lec.screen.iter().find(|r| r.packed && r.size >= n).map_or(0, |r| r.time),
             snapshot_every: (total / MAX_SNAPSHOTS).max(MIN_SNAPSHOT_WORK),
             work: 0,
         }
     }
 
-    /// Bring the picture to `time` (ms). Returns whether anything changed.
+    /// For reading once from start to end: keeps no copies.
+    pub fn forward_only(lec: &Lecture) -> Screen {
+        Screen { snapshot_every: usize::MAX, ..Screen::new(lec) }
+    }
+
+    /// When the picture changes next, after the last `seek`.
+    pub fn next_change(&self, lec: &Lecture) -> Option<u32> {
+        Some(lec.screen.get(self.state.next)?.time)
+    }
+
+    /// Bring the picture to `time` (ms). The first picture is also shown before
+    /// its time, instead of a black screen. Returns whether anything changed.
     pub fn seek(&mut self, lec: &Lecture, time: u32) -> bool {
-        let target = lec.screen.partition_point(|r| r.time <= time);
+        let target = lec.screen.partition_point(|r| r.time <= time.max(self.first));
         self.dirty = Dirty { x0: self.width, y0: self.height, x1: 0, y1: 0 };
         if target == self.state.next {
             return false;

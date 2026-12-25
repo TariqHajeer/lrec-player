@@ -132,28 +132,12 @@ fn stamp(ms: u32) -> String {
     format!("{:02}:{:02}:{:02},{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
 }
 
-/// Each message stays for 7 s; messages close together are shown together.
 fn subtitles(l: &Lecture) -> String {
-    const STAY: u32 = 7000;
-    let mut cuts: Vec<u32> = l.chat.iter().flat_map(|c| [c.time, c.time + STAY]).collect();
-    cuts.sort_unstable();
-    cuts.dedup();
-    let mut out = String::new();
-    let mut n = 0;
-    for w in cuts.windows(2) {
-        let lines: Vec<String> = l
-            .chat
-            .iter()
-            .filter(|c| c.time <= w[0] && w[0] < c.time + STAY)
-            .map(|c| format!("{}: {}", c.name, c.text.trim().replace(['\r', '\n'], " ")))
-            .collect();
-        if !lines.is_empty() {
-            n += 1;
-            let last = &lines[lines.len().saturating_sub(3)..];
-            out += &format!("{n}\n{} --> {}\n{}\n\n", stamp(w[0]), stamp(w[1]), last.join("\n"));
-        }
-    }
-    out
+    l.cues()
+        .iter()
+        .enumerate()
+        .map(|(i, (from, to, text))| format!("{}\n{} --> {}\n{text}\n\n", i + 1, stamp(*from), stamp(*to)))
+        .collect()
 }
 
 fn convert(path: &Path, dir: Option<&Path>) -> Res<()> {
@@ -211,7 +195,7 @@ fn encode(l: &Lecture, wav: &Path, srt: Option<&Path>, out: &Path) -> Res<()> {
         .spawn()
         .map_err(|e| format!("cannot start ffmpeg ({e}); please install it"))?;
     let mut pipe = child.stdin.take().ok_or("no pipe to ffmpeg")?;
-    let mut screen = Screen::new(l);
+    let mut screen = Screen::forward_only(l);
     let mut bytes = vec![0u8; l.width * l.height * 4];
     let frames = l.duration * FPS / 1000 + 1;
     for f in 0..frames {

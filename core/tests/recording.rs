@@ -100,9 +100,20 @@ fn jumping_back_shows_the_same_picture() {
         s.seek(&l, t);
         assert_eq!(s.rgba, at(t), "at {t}");
     }
+    assert_eq!(at(0), at(10), "the first picture is shown from the start");
     let color = |i: u32| 0xFF00_0000 | i << 16 | (255 - i);
     let end = at(3000);
     assert_eq!([end[0], end[9], end[31], end[8]], [color(9), color(2), color(3), color(1)]);
+}
+
+#[test]
+fn silence_keeps_its_length_late_in_a_lecture() {
+    let hour = 3_600_000;
+    let l = Lecture::parse([sample(), sound(hour), sound(hour + 60_000)].concat()).unwrap();
+    let mut m = Mixer::new(&l);
+    while m.step(&l, 100) {}
+    let heard = |ms: usize| m.samples[ms * 8..(ms + 240) * 8].iter().any(|&s| s != 0);
+    assert!(heard(3_600_000) && heard(3_660_000) && !heard(3_630_000));
 }
 
 #[test]
@@ -120,6 +131,7 @@ fn survives_damaged_files() {
             if l.width * l.height < 1 << 20 {
                 Screen::new(&l).seek(&l, u32::MAX);
             }
+            assert!(l.duration <= 24 * 3600 * 1000);
         }
     }
     assert!(Lecture::parse(b"hello".to_vec()).is_err());

@@ -1,6 +1,6 @@
 # The `.lrec` format
 
-Worked out from 30 recordings (header version `V1.0.1.0`). Integers are little-endian.
+Worked out from 29 recordings (header version `V1.0.1.0`). Integers are little-endian.
 The file is a list of records until its end.
 
 ## Record
