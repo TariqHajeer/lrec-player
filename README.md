@@ -6,7 +6,8 @@ screen, sound and chat.
 ## Browser player: `lrec-player.html`
 
 One file that works offline. Download it, open it in a browser, then choose a lecture.
-Lectures are read on the device and never uploaded. Tested in Chromium; reports from other browsers and phones are welcome.
+Lectures are read on the device and never uploaded. Tested in Brave and Firefox on Linux;
+reports from other browsers and phones are welcome.
 
 | Key | Action |
 | --- | --- |
@@ -17,7 +18,7 @@ Lectures are read on the device and never uploaded. Tested in Chromium; reports 
 | F | full screen |
 
 The download button saves the lecture as an MP4 video with the chat as subtitles, or only the sound as WAV. The video is
-made by the browser itself, so this needs a recent Chrome, Edge, Brave, Firefox or Safari on a computer, or Chrome on Android.
+made by the browser itself, so this needs a recent browser. The menu says so if yours cannot do it.
 
 It remembers where you stopped in each lecture. Clicking a chat message jumps to that moment.
 
@@ -34,8 +35,12 @@ The chat includes the names of students. Think about that before you publish a v
     ./build.sh
     cargo test
 
-`core` reads the format, `cli` is the command, `wasm` + `web` make the browser player.
-The format is described in [FORMAT.md](FORMAT.md).
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the parts and how they work together
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): building, checking, and what to do with a lecture that does not open
+- [docs/STATUS.md](docs/STATUS.md): what works, what was not tested, what is next
+- [FORMAT.md](FORMAT.md): the `.lrec` file format
 
 ## Helping
 
