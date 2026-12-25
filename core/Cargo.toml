@@ -1,0 +1,9 @@
+[package]
+name = "lrec-core"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-2.1-or-later"
+rust-version = "1.82"
+
+[dependencies]
+miniz_oxide = "0.8"
