@@ -23,6 +23,18 @@ made by the browser itself, so this needs a recent browser. The menu says so if 
 
 It remembers where you stopped in each lecture. Clicking a chat message jumps to that moment.
 
+### Open lectures with a double click
+
+This needs Chrome, Edge or Brave on a computer. In other browsers and on phones, choose the lecture inside the page.
+
+1. Open <https://tariqhajeer.github.io/lrec-player/> and click **Install**.
+2. Double-click an `.lrec` file, or select it and press Enter. If another program opens, choose LREC Player under
+   "Open with".
+3. The browser asks once whether the player may open the file: tick **Remember my choice** and click **Open**.
+
+The installed player also works without internet, and lectures still never leave the device.
+Tested in Brave on Fedora (GNOME); not yet on Windows or macOS.
+
 ## Command line: `lrec`
 
     lrec info FILE...

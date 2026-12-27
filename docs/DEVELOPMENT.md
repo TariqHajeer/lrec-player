@@ -30,6 +30,12 @@ Firefox is not covered by this script and has to be tried by hand.
 Look at these by hand after changing the page: a phone-size window, Arabic, and the opened speed list (test tools
 cannot see it, because the system draws it).
 
+The double click has to be tried by hand too. `localhost` counts as a safe website, so it works before publishing:
+
+    python3 -m http.server 8000 --bind 127.0.0.1    # in the project folder, then open http://localhost:8000
+
+Install the player from there, double-click a lecture, and uninstall it afterwards in the window's menu.
+
 ## A lecture does not open or looks wrong
 
 1. `lrec info FILE`. "file is incomplete" means that a record could not be read and the rest was ignored.
@@ -50,4 +56,7 @@ cannot see it, because the system draws it).
 - **Exported names can clash with system functions.** An export named `open` broke the normal build.
 - **The opened list of a `<select>`** has the system's colours unless `color-scheme` and `option` colours are set.
 - **Several rectangles in one screen record** are normal; read until the data ends.
+- **A double-clicked file must reach the browser as a path.** Given a `file://` address, Brave 158 and Chromium 161 on
+  Linux open the player but refuse the file (`SecurityError` from `getFile`). GNOME sends paths, although the app's entry
+  asks for addresses (`%U`). Do not test with a hand-written `file://` command.
 - **The counts and length in the file header can be wrong.** One known file claims twice its real length.
