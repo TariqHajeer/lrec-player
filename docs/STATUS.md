@@ -40,8 +40,8 @@ Linux, and MP4 with VP9 or AAC made in a browser (every browser tried so far cho
 1. A lecture that plays in the old player but that the old software cannot convert to video. We do not have the file
    yet. Follow "A lecture does not open" in [DEVELOPMENT.md](DEVELOPMENT.md).
 2. Try a real Android phone, Windows and macOS.
-3. Turn on GitHub Pages (Settings, Pages, `main`, root), after the lectures have been checked. The files for it are
-   ready. Until then the link in the README does not work. Then try the double click on Windows and macOS.
+3. Try the double click on Windows and macOS. The website is <https://tariqhajeer.github.io/lrec-player/>, published by
+   GitHub Pages from `main` (root) after every merge.
 4. Perhaps a VLC plugin, see below.
 
 ## Idea: VLC plugin

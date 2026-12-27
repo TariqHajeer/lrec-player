@@ -33,11 +33,18 @@ This needs Chrome, Edge or Brave on a computer. In other browsers and on phones,
 3. The browser asks once whether the player may open the file: tick **Remember my choice** and click **Open**.
    Careful, **Don't open** is the highlighted button.
 
-If the player opens without the lecture, the browser has remembered "Don't open". In the player's window open the menu,
-choose **App info**, then **Settings**, and turn on **Include this app as an option when opening files**.
-
 The installed player also works without internet, and lectures still never leave the device.
 Tested in Brave on Fedora (GNOME); not yet on Windows or macOS.
+
+#### The player opens, but without the lecture
+
+The browser has remembered "Don't open". Change it in the browser's settings for the player:
+
+1. In the player's window open the menu (☰ or ⋮), choose **App info**, then **Settings**.
+2. Turn on **Include this app as an option when opening files**, near the end of the page.
+3. Double-click the lecture again.
+
+If that does not help, choose **Uninstall** on the same page and install the player again.
 
 ## Command line: `lrec`
 
