@@ -29,6 +29,8 @@ Linux, and MP4 with VP9 or AAC made in a browser (every browser tried so far cho
 - An MP4 saved in a browser on Linux has Opus sound, which some older iPhones and TVs may not play. `lrec convert`
   always makes AAC.
 - The double click needs Chrome, Edge or Brave on a computer. Firefox, Safari and phones cannot do it.
+- If "Don't open" was remembered on the first double click, the player opens without the lecture until the setting is turned
+  on again (README). The browser highlights "Don't open", and the page cannot change that; it shows a hint.
 - Browsers without WebCodecs cannot save MP4; the menu says so, and WAV still works.
 - An MP4 loses the last pixel column or row if the lecture has an odd size.
 - Speaker names are known only for people who also wrote in the chat.

@@ -31,6 +31,10 @@ This needs Chrome, Edge or Brave on a computer. In other browsers and on phones,
 2. Double-click an `.lrec` file, or select it and press Enter. If another program opens, choose LREC Player under
    "Open with".
 3. The browser asks once whether the player may open the file: tick **Remember my choice** and click **Open**.
+   Careful, **Don't open** is the highlighted button.
+
+If the player opens without the lecture, the browser has remembered "Don't open". In the player's window open the menu,
+choose **App info**, then **Settings**, and turn on **Include this app as an option when opening files**.
 
 The installed player also works without internet, and lectures still never leave the device.
 Tested in Brave on Fedora (GNOME); not yet on Windows or macOS.

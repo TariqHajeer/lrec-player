@@ -59,4 +59,6 @@ Install the player from there, double-click a lecture, and uninstall it afterwar
 - **A double-clicked file must reach the browser as a path.** Given a `file://` address, Brave 158 and Chromium 161 on
   Linux open the player but refuse the file (`SecurityError` from `getFile`). GNOME sends paths, although the app's entry
   asks for addresses (`%U`). Do not test with a hand-written `file://` command.
+- **"Don't open" can be remembered.** The browser then starts the player without the file and removes the rule for
+  `*.lrec` from the system, but leaves the app entry. The page only sees an empty launch, so it shows a hint (`nofile`).
 - **The counts and length in the file header can be wrong.** One known file claims twice its real length.

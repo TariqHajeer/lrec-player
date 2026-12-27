@@ -33,6 +33,7 @@ canvas { width:100%; height:100%; object-fit:contain; touch-action:manipulation;
 #welcome h1 { margin:0; font-size:26px; text-wrap:balance; }
 #welcome p { margin:0; color:var(--dim); max-width:46ch; }
 #app { margin-top:14px; }
+#welcome #nofile { margin-top:14px; font-size:13px; }
 #install { border-color:var(--line); margin-bottom:6px; }
 body.drop #stage { outline:3px dashed var(--accent); outline-offset:-10px; }
 #busy { position:absolute; inset:auto 0 0; padding:10px 14px; background:#000000c0; font-size:14px; }
@@ -99,6 +100,7 @@ body.nochat aside { display:none; }
       <button id="open2" class="solid" data-t="open"></button>
       <p data-t="local"></p>
       <div id="app" hidden><button id="install" data-t="install"></button><p data-t="installhint"></p></div>
+      <p id="nofile" data-t="nofile" hidden></p>
     </div>
     <div id="busy" hidden><span data-t="sound"></span><i></i></div>
   </div>
@@ -145,7 +147,8 @@ const TEXT = {
     damaged:"This file is incomplete. Playing the part that can be read.",
     bad:"Could not open this file. Is it an .lrec lecture?",
     refused:"The browser did not allow reading this file. Use Open lecture.",
-    install:"Install", installhint:"Then lectures open with a double click." },
+    install:"Install", installhint:"Then lectures open with a double click.",
+    nofile:"Double-clicked a lecture, but it did not open? In this window's menu choose App info, then Settings, and turn on “Include this app as an option when opening files”." },
   ar: { other:"English", open:"فتح محاضرة", welcome:"افتح محاضرة ‎.lrec", hint:"اختر ملفاً أو أكثر، أو أسقط الملفات هنا.",
     local:"تُقرأ الملفات على جهازك فقط، ولا يُرفع أي شيء.", sound:"جارٍ تجهيز الصوت…", chat:"المحادثة",
     nochat:"لم يكتب أحد في المحادثة.", position:"الموضع", play:"تشغيل أو إيقاف (Space)", back:"رجوع 10 ثوانٍ (←)",
@@ -155,7 +158,8 @@ const TEXT = {
     damaged:"هذا الملف غير مكتمل. سيُعرض الجزء القابل للقراءة.",
     bad:"تعذّر فتح الملف. هل هو محاضرة ‎.lrec؟",
     refused:"لم يسمح المتصفح بقراءة هذا الملف. استخدم زر «فتح محاضرة».",
-    install:"تثبيت", installhint:"بعدها تُفتح المحاضرات بنقرة مزدوجة." },
+    install:"تثبيت", installhint:"بعدها تُفتح المحاضرات بنقرة مزدوجة.",
+    nofile:"نقرت مرتين على محاضرة ولم تُفتح؟ من قائمة هذه النافذة اختر «معلومات التطبيق» ثم «الإعدادات»، وفعّل خيار استخدام هذا التطبيق لفتح الملفات." },
 };
 // Storage can be blocked, for example when the page is opened from a file.
 const store = {
@@ -576,7 +580,9 @@ addEventListener("beforeinstallprompt", e => {
 });
 addEventListener("appinstalled", () => $("app").hidden = true);
 $("install").onclick = () => { $("app").hidden = true; offer.prompt(); };
+// Without a file the player was started from the menu, or the user once chose "Don't open": the browser does not say which.
 window.launchQueue?.setConsumer(async ({ files }) => {
+  $("nofile").hidden = files.length > 0;
   try { addFiles(await Promise.all(files.map(f => f.getFile()))); }
   catch (e) { console.error(e); toast("refused"); }
 });
