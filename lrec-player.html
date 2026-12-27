@@ -32,6 +32,9 @@ canvas { width:100%; height:100%; object-fit:contain; touch-action:manipulation;
   gap:14px; padding:24px; text-align:center; background:var(--bg); }
 #welcome h1 { margin:0; font-size:26px; text-wrap:balance; }
 #welcome p { margin:0; color:var(--dim); max-width:46ch; }
+#app { margin-top:14px; }
+#welcome #nofile { margin-top:14px; font-size:13px; }
+#install { border-color:var(--line); margin-bottom:6px; }
 body.drop #stage { outline:3px dashed var(--accent); outline-offset:-10px; }
 #busy { position:absolute; inset:auto 0 0; padding:10px 14px; background:#000000c0; font-size:14px; }
 #busy i { display:block; height:3px; margin-top:6px; background:var(--accent); width:0; }
@@ -96,6 +99,8 @@ body.nochat aside { display:none; }
       <p data-t="hint"></p>
       <button id="open2" class="solid" data-t="open"></button>
       <p data-t="local"></p>
+      <div id="app" hidden><button id="install" data-t="install"></button><p data-t="installhint"></p></div>
+      <p id="nofile" data-t="nofile" hidden></p>
     </div>
     <div id="busy" hidden><span data-t="sound"></span><i></i></div>
   </div>
@@ -327,7 +332,10 @@ const TEXT = {
     save:"Save as video or sound", mp4:"Video with chat (MP4)", wav:"Sound only (WAV)",
     nomp4:"This browser cannot make videos. Try Chrome.", cancel:"Stop making the video", failed:"Could not make the video.", full:"Full screen (F)", lectures:"Lectures",
     damaged:"This file is incomplete. Playing the part that can be read.",
-    bad:"Could not open this file. Is it an .lrec lecture?" },
+    bad:"Could not open this file. Is it an .lrec lecture?",
+    refused:"The browser did not allow reading this file. Use Open lecture.",
+    install:"Install", installhint:"Then lectures open with a double click.",
+    nofile:"Double-clicked a lecture, but it did not open? In this window's menu choose App info, then Settings, and turn on “Include this app as an option when opening files”." },
   ar: { other:"English", open:"فتح محاضرة", welcome:"افتح محاضرة ‎.lrec", hint:"اختر ملفاً أو أكثر، أو أسقط الملفات هنا.",
     local:"تُقرأ الملفات على جهازك فقط، ولا يُرفع أي شيء.", sound:"جارٍ تجهيز الصوت…", chat:"المحادثة",
     nochat:"لم يكتب أحد في المحادثة.", position:"الموضع", play:"تشغيل أو إيقاف (Space)", back:"رجوع 10 ثوانٍ (←)",
@@ -335,7 +343,10 @@ const TEXT = {
     save:"حفظ كفيديو أو صوت", mp4:"فيديو مع المحادثة (MP4)", wav:"الصوت فقط (WAV)",
     nomp4:"هذا المتصفح لا يستطيع إنشاء فيديو. جرّب Chrome.", cancel:"إيقاف إنشاء الفيديو", failed:"تعذّر إنشاء الفيديو.", full:"ملء الشاشة (F)", lectures:"المحاضرات",
     damaged:"هذا الملف غير مكتمل. سيُعرض الجزء القابل للقراءة.",
-    bad:"تعذّر فتح الملف. هل هو محاضرة ‎.lrec؟" },
+    bad:"تعذّر فتح الملف. هل هو محاضرة ‎.lrec؟",
+    refused:"لم يسمح المتصفح بقراءة هذا الملف. استخدم زر «فتح محاضرة».",
+    install:"تثبيت", installhint:"بعدها تُفتح المحاضرات بنقرة مزدوجة.",
+    nofile:"نقرت مرتين على محاضرة ولم تُفتح؟ من قائمة هذه النافذة اختر «معلومات التطبيق» ثم «الإعدادات»، وفعّل خيار استخدام هذا التطبيق لفتح الملفات." },
 };
 // Storage can be blocked, for example when the page is opened from a file.
 const store = {
@@ -739,6 +750,29 @@ if ("mediaSession" in navigator) for (const [k, f] of Object.entries({
 })) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
 
 setLang(store.get("lang") || (navigator.language.startsWith("ar") ? "ar" : "en"));
+
+// On the website the player can be installed, and then the system can open lectures with it.
+// None of this is needed when the page is opened from a file.
+if (location.protocol.startsWith("http")) {
+  for (const [rel, href] of [["manifest", "web/manifest.webmanifest"], ["icon", "web/icon-192.png"]])
+    document.head.append(Object.assign(document.createElement("link"), { rel, href }));
+  navigator.serviceWorker?.register("sw.js").catch(console.error);
+}
+// Phones can install it too, but have no double click.
+let offer;
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  offer = e;
+  $("app").hidden = !matchMedia("(any-pointer:fine)").matches;
+});
+addEventListener("appinstalled", () => $("app").hidden = true);
+$("install").onclick = () => { $("app").hidden = true; offer.prompt(); };
+// Without a file the player was started from the menu, or the user once chose "Don't open": the browser does not say which.
+window.launchQueue?.setConsumer(async ({ files }) => {
+  $("nofile").hidden = files.length > 0;
+  try { addFiles(await Promise.all(files.map(f => f.getFile()))); }
+  catch (e) { console.error(e); toast("refused"); }
+});
 </script>
 </body>
 </html>

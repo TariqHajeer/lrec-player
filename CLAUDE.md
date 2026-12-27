@@ -18,6 +18,7 @@ Rules:
 - In code that reaches the browser, `usize` has 32 bits. See the traps in DEVELOPMENT.md.
 - A passing command line test says nothing about the browser. Run `tests/browser` as well.
 - Work on a branch and open a pull request; `main` changes only through pull requests.
-- Keep the page working offline from one file: no CDN, no framework, no server.
+- Keep the page working offline from one file: no CDN, no framework, no server. The website files (`index.html`, `sw.js`,
+  `web/manifest.webmanifest`) may only add installing and the double click; nothing else may depend on them.
 - Every text in the page exists in English and Arabic (`TEXT` in `web/player.html`).
 - Update STATUS.md when something gets done, tested or found broken.
