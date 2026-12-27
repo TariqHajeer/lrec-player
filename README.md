@@ -5,7 +5,8 @@ screen, sound and chat.
 
 ## Browser player: `lrec-player.html`
 
-One file that works offline. Download it, open it in a browser, then choose a lecture.
+One file that works offline, with nothing to install: no Rust and no server. Download it or clone this repository,
+open `lrec-player.html` in a browser, then choose a lecture. You need your own `.lrec` file; there is no sample here.
 Lectures are read on the device and never uploaded. Tested in Brave and Firefox on Linux;
 reports from other browsers and phones are welcome.
 
@@ -30,6 +31,9 @@ It remembers where you stopped in each lecture. Clicking a chat message jumps to
 The chat includes the names of students. Think about that before you publish a video of a lecture.
 
 ## Build
+
+Only needed for the command line or to change the code. Needs Rust and Python 3. `web/player.html` is the template
+for the build and cannot open lectures itself.
 
     rustup target add wasm32-unknown-unknown
     ./build.sh
